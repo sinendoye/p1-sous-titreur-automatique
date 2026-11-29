@@ -6,6 +6,7 @@ Format des segments renvoyés (convenu avec l'équipe) :
 import ctypes
 import glob
 import os
+import shutil
 import subprocess
 import time
 
@@ -42,13 +43,22 @@ def extraire_audio(chemin_video, chemin_audio=None):
         import tempfile
         chemin_audio = os.path.join(tempfile.gettempdir(), "audio.wav")
 
+    if shutil.which("ffmpeg") is None:
+        raise FileNotFoundError("FFmpeg n'est pas installé ou accessible.")
+
     commande = [
         "ffmpeg", "-y",
         "-i", str(chemin_video),
         "-vn", "-ac", "1", "-ar", "16000",
         str(chemin_audio),
     ]
-    subprocess.run(commande, check=True, capture_output=True)
+    resultat = subprocess.run(commande, capture_output=True)
+    if resultat.returncode != 0:
+        # Cas typique : la vidéo n'a pas de piste audio, ou le fichier n'est pas une vidéo
+        raise ValueError(
+            "Impossible d'extraire le son de cette vidéo "
+            "(fichier illisible ou vidéo sans piste audio)."
+        )
     return chemin_audio
 
 
@@ -71,10 +81,12 @@ def charger_modele(taille_modele, device="cuda"):
     return _MODELES[cle]
 
 
-def transcrire(chemin_audio, taille_modele="small", vocabulaire=None):
+def transcrire(chemin_audio, taille_modele="small", vocabulaire=None, vad=True):
     """Transcrit un audio en français. Renvoie (segments, durée de calcul en secondes).
 
     Essaie d'abord le GPU, puis bascule sur le CPU si le GPU est indisponible.
+    vad=False désactive la détection de parole : à utiliser uniquement pour montrer
+    que, sans elle, Whisper invente du texte pendant les silences et la musique.
     """
     audio = charger_audio(chemin_audio)
     for device in ("cuda", "cpu"):
@@ -82,7 +94,7 @@ def transcrire(chemin_audio, taille_modele="small", vocabulaire=None):
             modele = charger_modele(taille_modele, device)
             debut = time.time()
             segments_bruts, _ = modele.transcribe(
-                audio, language="fr", vad_filter=True, beam_size=5, initial_prompt=vocabulaire
+                audio, language="fr", vad_filter=vad, beam_size=5, initial_prompt=vocabulaire
             )
             segments = [
                 {"start": round(s.start, 2), "end": round(s.end, 2), "text": s.text.strip()}

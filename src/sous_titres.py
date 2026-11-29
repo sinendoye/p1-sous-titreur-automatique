@@ -118,7 +118,9 @@ def incruster_sous_titres(chemin_video, chemin_srt, chemin_sortie):
         "-y",
         "-i", str(video),
         "-vf", f"subtitles='{chemin_filtre}'",
-        "-c:a", "copy",
+        # H.264 + AAC : lisible partout, quel que soit le format d'entrée (webm, mov, mkv)
+        "-c:v", "libx264", "-pix_fmt", "yuv420p",
+        "-c:a", "aac",
         str(sortie)
     ]
 
