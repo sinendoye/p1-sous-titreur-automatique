@@ -47,10 +47,15 @@ def executer_pipeline(chemin_video, taille_modele="small"):
     print(f"Nombre de segments détectés : {len(segments)}")
 
 
-    # Étape 3 : générer le fichier SRT
+    # Sans parole, il n'y a rien à sous-titrer : on s'arrête avec un message clair
+    if not segments:
+        raise ValueError("Aucune parole détectée dans cette vidéo.")
+
+    # Étape 3 : générer le fichier SRT, puis vérifier la règle 42 caractères / 2 lignes
     print("\n3. Génération des sous-titres...")
     segments_vers_srt(segments, chemin_srt)
     print(f"Fichier SRT créé : {chemin_srt}")
+    srt_valide = verifier_srt(chemin_srt)
 
     # Étape 4 : incruster les sous-titres dans la vidéo
     print("\n4. Incrustation des sous-titres dans la vidéo...")
@@ -61,11 +66,11 @@ def executer_pipeline(chemin_video, taille_modele="small"):
     )
 
     print(f"Vidéo finale créée : {chemin_video_finale}")
-    verifier_srt(chemin_srt)
 
     return {
         "video": str(chemin_video_finale),
         "srt": str(chemin_srt),
         "duree_transcription": duree,
         "nb_segments": len(segments),
+        "srt_valide": srt_valide,
     }
